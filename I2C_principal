@@ -1,0 +1,106 @@
+#include <stdio.h>
+#include <stdint.h>
+#include <fcntl.h>
+#include <linux/i2c-dev.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+#define I2C_ADDR 0x12
+
+typedef struct
+{
+    char nombre[30];
+    char color[20];
+    char tipo[20];
+    char temporada[20];
+    char ocasion[20];
+
+    uint8_t perchero;
+    uint8_t posicion;
+
+} Prenda;
+
+int main()
+{
+    int file;
+    char *filename = "/dev/i2c-1";
+
+    if((file = open(filename, O_RDWR)) < 0)
+    {
+        printf("Error abriendo I2C\n");
+        return 1;
+    }
+
+    if(ioctl(file, I2C_SLAVE, I2C_ADDR) < 0)
+    {
+        printf("Error configurando I2C\n");
+        return 1;
+    }
+
+    Prenda ropa[] =
+    {
+        {"Camisa Azul",      "Azul",    "Camisa",   "Formal",     "Trabajo",    1, 3},
+        {"Pantalon Negro",   "Negro",   "Pantalon", "Formal",     "Oficina",    2, 1},
+        {"Chaqueta Roja",    "Rojo",    "Chaqueta", "Invierno",   "Casual",     3, 4},
+        {"Camiseta Blanca",  "Blanco",  "Camiseta", "Verano",     "Casual",     1, 5},
+        {"Short Deportivo",  "Negro",   "Short",    "Verano",     "Deporte",    2, 2}
+    };
+
+    int numPrendas = sizeof(ropa) / sizeof(ropa[0]);
+
+    while(1)
+    {
+        printf("\n===== ROPERO INTELIGENTE =====\n\n");
+
+        for(int i = 0; i < numPrendas; i++)
+        {
+            printf("%d) %s\n", i+1, ropa[i].nombre);
+            printf("   Color: %s\n", ropa[i].color);
+            printf("   Tipo: %s\n", ropa[i].tipo);
+            printf("   Temporada: %s\n", ropa[i].temporada);
+            printf("   Ocasion: %s\n\n", ropa[i].ocasion);
+        }
+
+        printf("0) Salir\n");
+
+        int opcion;
+
+        printf("Seleccione una prenda: ");
+        scanf("%d", &opcion);
+
+        if(opcion == 0)
+            break;
+
+        if(opcion < 1 || opcion > numPrendas)
+        {
+            printf("Opcion invalida\n");
+            continue;
+        }
+
+        Prenda seleccionada = ropa[opcion - 1];
+
+        printf("\nSeleccionada: %s\n", seleccionada.nombre);
+        printf("Perchero: %d\n", seleccionada.perchero);
+        printf("Posicion: %d\n", seleccionada.posicion);
+
+        // Datos a enviar
+        uint8_t datos[2];
+        datos[0] = seleccionada.perchero;
+        datos[1] = seleccionada.posicion;
+
+        if(write(file, datos, 2) != 2)
+        {
+            printf("Error enviando datos\n");
+        }
+        else
+        {
+            printf("Datos enviados correctamente\n");
+        }
+
+        usleep(100000);
+    }
+
+    close(file);
+
+    return 0;
+}
